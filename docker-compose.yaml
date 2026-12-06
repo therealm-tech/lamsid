@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_USER: lamsid
+      POSTGRES_PASSWORD: lamsid
+      POSTGRES_DB: lamsid
+    ports:
+      - 5434:5432
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD
+        - pg_isready
+        - --username=lamsid
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    command:
+      - server
+      - -dir=/data
+      - -s3
+    ports:
+      - 8333:8333
+    volumes:
+      - seaweedfs_data:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: lamsid-api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://lamsid:lamsid@postgres:5432/lamsid
+    ports:
+      - 3200:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: lamsid-web
+    environment:
+      API_HOST: api:3000
+    ports:
+      - 8200:8080
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  seaweedfs_data:

@@ -1,0 +1,163 @@
+# Contributing
+
+Bug reports and feature requests go to the
+[issue tracker](https://github.com/therealm-tech/lamsid/issues); a vulnerability is reported
+privately, as [SECURITY.md](SECURITY.md) describes. Pull requests are welcome: install the hooks,
+keep `pre-commit` and the tests green, and update the docs in the same pull request as the code.
+
+## Development setup
+
+The repository holds two projects: the Rust API in [lamsid-api/](lamsid-api/) and the React web
+app in [lamsid-web/](lamsid-web/). See [README.md](README.md#getting-started) for running the whole
+stack with Docker.
+
+[mise](https://mise.jdx.dev) installs every tool at the version pinned in [mise.toml](mise.toml):
+the Rust toolchain, Node.js, [Task](https://taskfile.dev), pre-commit,
+[pollen](https://github.com/groupbees/pollen), and the binaries the hooks and the tests call.
+Install mise from its [getting-started page](https://mise.jdx.dev/getting-started.html) and
+activate it in your shell. You also need Git, and Docker with Compose v2 for PostgreSQL.
+
+From a fresh clone:
+
+```sh
+mise trust
+```
+
+```sh
+mise install
+```
+
+```sh
+task setup
+```
+
+`task setup` deploys the agent skills that [pollen.yaml](pollen.yaml) declares into
+`.claude/skills/` and `.agents/skills/`, installs the web dependencies and the git hooks. With mise
+activated, entering the repository runs it again, so a pull that changes the lockfile, the hooks or
+the skills needs no manual step. A skill is added to `pollen.yaml`, never written into the deployed
+directories. `task --list` shows every task.
+
+The setup works when the hooks pass on the whole repository:
+
+```sh
+task lint
+```
+
+Then start PostgreSQL:
+
+```sh
+docker compose up -d postgres
+```
+
+Run the API:
+
+```sh
+cargo run -p lamsid-api -- serve
+```
+
+Then, in a second terminal, run the web app as [its README](lamsid-web/README.md#usage)
+describes.
+
+[.cargo/config.toml](.cargo/config.toml) gives `cargo run` and `cargo test` the database URL and
+the listen address of this local stack; a variable set in your environment takes precedence.
+
+The `postgres_data` volume is tied to the PostgreSQL major version: after a major bump, recreate it
+with `docker compose down -v`.
+
+## Running the tests
+
+The API tests need the Compose PostgreSQL running (`docker compose up -d postgres`): each
+integration test gets a fresh database, with the migrations applied, through `#[sqlx::test]`.
+
+```sh
+task test
+```
+
+`task test:api` and `task test:web` run one suite each, and pass what follows `--` to the test
+runner:
+
+```sh
+task test:api -- --test api serves_the_openapi_document
+```
+
+```sh
+task test:web -- home
+```
+
+- **API integration tests** in [lamsid-api/tests/](lamsid-api/tests/) drive the HTTP router
+  against PostgreSQL.
+- **Web tests** (Vitest and Testing Library) live in
+  [lamsid-web/src/\_\_tests\_\_/](lamsid-web/src/__tests__/) and run in jsdom;
+  [lamsid-web/pwa.test.ts](lamsid-web/pwa.test.ts) checks the web app manifest, the icons rendered
+  from the logo and the service worker's routing rules.
+
+A new behaviour comes with tests, and a fix with a test that fails without it.
+
+### Coverage
+
+```sh
+task coverage
+```
+
+It needs the same PostgreSQL as `task test`. `task coverage:api` and `task coverage:web` measure one
+side each, and `task coverage:summary` prints the figures of the last run again. The HTML reports
+land in `target/llvm-cov/html/` and `lamsid-web/coverage/`.
+
+## Pre-commit hooks
+
+The hooks in [.pre-commit-config.yaml](.pre-commit-config.yaml) must pass before a commit is pushed.
+
+```sh
+task lint
+```
+
+```sh
+pre-commit run cargo-clippy --all-files
+```
+
+Most hooks either fix the file, to be staged again, or name what to fix. These need more:
+
+| Hook | When it fails |
+| --- | --- |
+| `renovate-config-validator` | it names the faulty key of [renovate.json](renovate.json); `npx --package renovate -- renovate-config-validator --migrate` rewrites a renamed option |
+| `biome-check`, `tsc` | they run the versions installed in the web app: run `task setup` if they are missing. Biome fixes what it can |
+| `trivy-dockerfile-api`, `trivy-dockerfile-web` | fix the Dockerfile: a finding is never ignored |
+| `no-co-authors` | it checks the commit message, so `task lint` does not run it: remove the co-author or "generated with" line |
+
+`--no-verify` and `SKIP=` are not the fix: a red hook is a real finding. If a rule is wrong for this
+repository, change its configuration in the same pull request and say why. CI runs the same hooks.
+
+## Continuous integration
+
+| Workflow | Purpose | Reproduce locally |
+| --- | --- | --- |
+| [quality](.github/workflows/quality.yaml) | the hooks and the tests | `task lint`, then `task test` |
+| [coverage](.github/workflows/coverage.yaml) | reports test coverage | `task coverage` |
+| [build](.github/workflows/build.yaml) | builds and scans both images on amd64 and arm64, on pull requests that touch their inputs; pushes nothing | `docker build --file lamsid-api/Dockerfile --tag lamsid-api .`, then `trivy image lamsid-api`; `docker build --tag lamsid-web lamsid-web`, then `trivy image lamsid-web` |
+| [security](.github/workflows/security.yaml) | scans the lockfiles and the tree for vulnerabilities and secrets, daily as well, so a new CVE fails it with no change of yours | `trivy fs --scanners vuln,secret .` |
+| [scorecard](.github/workflows/scorecard.yaml) | publishes the OpenSSF Scorecard results, never on a pull request | — |
+| [renovate](.github/workflows/renovate.yaml) | opens the dependency update pull requests | `npx --package renovate -- renovate --platform=local --dry-run=lookup` |
+
+Merging requires every job of `quality` and the `filesystem` job of `security`; `build` and
+`coverage` are informational. CodeQL runs from the repository's default setup, with no workflow file
+and no local equivalent, and is not required. The `renovate` workflow needs the `RENOVATE_TOKEN`
+secret: a pull request opened with `GITHUB_TOKEN` would trigger no CI.
+
+A version that no manager of [renovate.json](renovate.json) knows about takes a
+`# renovate: datasource=<datasource> depName=<name>` comment on the line above it, as in the
+[web Dockerfile](lamsid-web/Dockerfile); check that a dry run lists it under
+`packageFiles with updates`.
+
+Only runs on `main` save the build caches.
+
+[.bestpractices.json](.bestpractices.json) proposes the answers of the
+[OpenSSF Best Practices](https://www.bestpractices.dev/en/criteria/0) form: a change that makes one
+of them false updates it in the same pull request.
+
+## Submitting a change
+
+- Commit subjects are short, imperative and lowercase, with an optional `area:` prefix (`api:`,
+  `web:`, `ci:`, `docker:`); follow `git log --oneline`.
+- A pull request is green on CI, updates the documentation it affects, and carries one of the
+  labels listed in [.github/release.yaml](.github/release.yaml) so it lands in the right section of
+  the release notes.

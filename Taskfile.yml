@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: '3'
+
+set:
+  - errexit
+  - nounset
+  - pipefail
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  setup:
+    desc: Deploy the agent skills, install the web dependencies and the git hooks
+    cmds:
+      - task: skills
+      - task: deps
+      - pre-commit install
+
+  skills:
+    desc: Deploy the agent skills pollen.yaml declares
+    sources:
+      - pollen.yaml
+    generates:
+      - .claude/skills/.pollen.json
+      - .agents/skills/.pollen.json
+    cmds:
+      - pollen update
+
+  deps:
+    desc: Install the web dependencies
+    dir: lamsid-web
+    sources:
+      - package-lock.json
+    generates:
+      - node_modules/.package-lock.json
+    cmds:
+      - npm ci
+
+  lint:
+    desc: Run every pre-commit hook on the whole repository
+    cmds:
+      - pre-commit run --all-files {{.CLI_ARGS}}
+
+  test:
+    desc: Run the API and web tests
+    cmds:
+      - task: test:api
+      - task: test:web
+
+  test:api:
+    desc: Run the API tests against the Compose PostgreSQL
+    cmds:
+      - cargo test --locked {{.CLI_ARGS}}
+
+  test:web:
+    desc: Run the web tests
+    deps:
+      - deps
+    dir: lamsid-web
+    cmds:
+      - npm test -- {{.CLI_ARGS}}
+
+  coverage:
+    desc: Run the API and web tests and measure their coverage
+    cmds:
+      - task: coverage:api
+      - task: coverage:web
+
+  coverage:api:
+    desc: Measure the API test coverage against the Compose PostgreSQL
+    cmds:
+      - cargo llvm-cov --workspace --all-targets --locked {{.CLI_ARGS}}
+      - cargo llvm-cov report --html
+
+  coverage:web:
+    desc: Measure the web test coverage
+    deps:
+      - deps
+    dir: lamsid-web
+    cmds:
+      - npx vitest run --coverage {{.CLI_ARGS}}
+
+  coverage:summary:
+    desc: Print the summary of the last coverage run
+    cmds:
+      - cargo llvm-cov report
+      - cat lamsid-web/coverage/summary.txt

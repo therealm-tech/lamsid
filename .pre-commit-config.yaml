@@ -1,0 +1,117 @@
+default_install_hook_types:
+  - pre-commit
+  - commit-msg
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args:
+          - --allow-multiple-documents
+      - id: check-toml
+      - id: check-json
+        # tsconfig files are JSONC (comments, trailing commas).
+        exclude: tsconfig.*\.json$
+      - id: check-added-large-files
+        exclude: ^(.*/)?(package-lock\.json|Cargo\.lock)$
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: cba56bcde1fdd01c1deb3f945e69764c291a6530  # frozen: v1.38.0
+    hooks:
+      - id: yamllint
+        args:
+          - --strict
+
+  - repo: https://github.com/hadolint/hadolint
+    rev: 2eece55955ced00200be9729e9728cb7dacca505  # frozen: v2.15.1
+    hooks:
+      - id: hadolint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+        args:
+          - --offline
+          - --strict-collection
+          - --no-progress
+
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c  # frozen: 0.40.0
+    hooks:
+      - id: check-taskfile
+
+  - repo: https://github.com/renovatebot/pre-commit-hooks
+    rev: 9cd5af5db9baff27748b7a2c4acc190d6a8fe4ea  # frozen: 45.16.2
+    hooks:
+      - id: renovate-config-validator
+        args:
+          - --strict
+          - --no-global
+
+  - repo: local
+    hooks:
+      - id: no-co-authors
+        name: no co-authors in commit message
+        entry: '^\s*co-authored-by:|\bgenerated with\b'
+        language: pygrep
+        args:
+          - --ignore-case
+        stages:
+          - commit-msg
+      - id: mise-fmt
+        name: mise fmt
+        entry: mise fmt
+        language: system
+        files: ^mise\.toml$
+        pass_filenames: false
+      - id: trivy-dockerfile-api
+        name: trivy config (API Dockerfile)
+        entry: trivy config --exit-code 1 lamsid-api/Dockerfile
+        language: system
+        pass_filenames: false
+        files: ^lamsid-api/Dockerfile$
+      - id: trivy-dockerfile-web
+        name: trivy config (web Dockerfile)
+        entry: trivy config --exit-code 1 lamsid-web/Dockerfile
+        language: system
+        pass_filenames: false
+        files: ^lamsid-web/Dockerfile$
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all
+        language: system
+        types:
+          - rust
+        pass_filenames: false
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --all-targets --locked -- -D warnings
+        language: system
+        files: (\.rs|Cargo\.toml|Cargo\.lock|\.sql|\.html)$
+        pass_filenames: false
+      # Runs the Biome version pinned in the web lockfile, with the
+      # biome.json that lives next to it.
+      - id: biome-check
+        name: biome check
+        entry: bash -c 'cd lamsid-web && npx --no-install biome check --write --error-on-warnings'
+        language: system
+        files: ^lamsid-web/
+        types_or:
+          - ts
+          - tsx
+          - javascript
+          - json
+          - css
+        pass_filenames: false
+      - id: tsc
+        name: tsc
+        entry: bash -c 'cd lamsid-web && npx --no-install tsc -b --noEmit'
+        language: system
+        files: ^lamsid-web/.*\.(ts|tsx|json)$
+        pass_filenames: false
