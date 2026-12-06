@@ -1,0 +1,28 @@
+# Rust
+target/
+
+# Node
+node_modules/
+lamsid-web/dist/
+lamsid-web/coverage/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Environment
+.env
+.env.*
+
+# mise and Task
+mise.local.toml
+mise.local.lock
+.task/
+
+# Agent skills, deployed by pollen
+.claude/skills/
+.agents/skills/
+
+# OS
+.DS_Store

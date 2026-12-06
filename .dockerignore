@@ -1,0 +1,10 @@
+# Build context of lamsid-api/Dockerfile; the web image has its own context.
+.git/
+.github/
+.cargo/
+target/
+lamsid-web/
+**/*.md
+**/*.log
+**/.env
+**/.env.*

@@ -1,2 +1,82 @@
-# lamsid
-Learn Arabic and Islam, course by course: an offline-capable PWA
+<p align="center">
+  <img src="lamsid-web/public/logo.svg" alt="Lamsid logo: a wooden louh writing tablet and its reed pen on a green background" width="200">
+</p>
+
+# Lamsid
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/therealm-tech/lamsid/badge)](https://scorecard.dev/viewer/?uri=github.com/therealm-tech/lamsid)
+
+Learn Arabic and Islam, course by course: a web app that installs on a phone and works offline.
+
+## Description
+
+Lamsid (المسيد, the Quranic school of the Maghreb) teaches Arabic, both literary and Algerian
+darija, and Islam as taught in Algeria: Sunni, of the Maliki school, with the Quran recited in the
+Warsh reading. Its interface is in French.
+
+It is a Progressive Web App backed by a JSON API: the web app is served as static files, the API
+keeps its data in PostgreSQL, and the stack includes S3-compatible object storage for audio.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and the reasoning behind it.
+
+## Getting started
+
+### Prerequisites
+
+- Docker with Compose v2
+
+### Installation
+
+```sh
+git clone https://github.com/therealm-tech/lamsid.git
+```
+
+```sh
+cd lamsid
+```
+
+### Configuration
+
+[docker-compose.yaml](docker-compose.yaml) sets everything the local stack needs. The API reads
+these environment variables:
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | yes | — | PostgreSQL connection string |
+| `BIND_ADDR` | no | `0.0.0.0:3000` | Address the HTTP server listens on |
+| `DB_MAX_CONNECTIONS` | no | `10` | Maximum number of connections in the database pool |
+| `LOG_FILTER` | no | `info` | [`tracing` filter directive](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives), e.g. `info,lamsid_api=debug` |
+| `LOG_FORMAT` | no | `text` | Log format: `text` or `json` |
+
+The web image reads one:
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `API_HOST` | no | `api:3000` | `host:port` of the API, to which nginx forwards `/api/` |
+
+### Usage
+
+```sh
+docker compose up -d --build
+```
+
+| URL | What |
+| --- | --- |
+| <http://localhost:8200> | the web app |
+| <http://localhost:8200/api/docs> | the API reference, rendered by Scalar from `/api/openapi.json` |
+| <http://localhost:3200/healthz> | the API health probe, which answers `200` while the database is reachable |
+| <http://localhost:8333> | the SeaweedFS S3 endpoint |
+
+```sh
+docker compose down
+```
+
+stops the stack; `docker compose down -v` also deletes the database and the stored objects.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE).

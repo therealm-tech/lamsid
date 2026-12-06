@@ -1,0 +1,9 @@
+# Development defaults for the docker-compose stack. Cargo sets these only for
+# what it spawns (`cargo run`, `cargo test`), not for ./target/debug/lamsid-api
+# run by hand or the binary in a container; a variable already set in the
+# environment wins.
+[env]
+DATABASE_URL = "postgres://lamsid:lamsid@localhost:5434/lamsid"
+# Port 3000 is the container default; locally the API answers on 3200, where
+# the web dev server proxies /api.
+BIND_ADDR = "127.0.0.1:3200"
